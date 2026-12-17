@@ -68,5 +68,13 @@ int main(int argc, char **argv)
         run(20);
         save(dir, 901);
     }
+    if (argc == 2) {  /* only Cursor changes: it blinks, then 28 becomes 21 */
+        plans[2].usage.left = 21;
+        for (int n = 1000; n < 1110; n++) {
+            if (n % 25 == 0) ui_show(plans, now, "UPDATED JUST NOW");
+            run(8);
+            save(dir, n);
+        }
+    }
     return 0;
 }

@@ -57,7 +57,7 @@ No keys at hand? `python3 laptop/usage.py --demo` sends sample numbers. `DEMO_MO
 ## Using it
 
 - **Refresh button (bottom left):** replays the animation and asks for new numbers. The providers are asked at most once a minute, however often you tap.
-- **By itself:** it refreshes every `REFRESH_MINUTES`. Countdowns keep running in between.
+- **By itself:** it refreshes every `REFRESH_MINUTES`. When a percentage is about to change, only that bar blinks for 3 seconds, then shows the new number. Countdowns keep running in between.
 - **WAITING FOR LAPTOP:** the laptop program is not running or the cable is out.
 - **LOGIN AGAIN** or **NO ANSWER** next to a plan: that plan could not be read. The last numbers stay on screen.
 

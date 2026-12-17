@@ -19,6 +19,8 @@ LV_FONT_DECLARE(font_footer)
 #define ROW_MS     (BLOCK_MS * BLOCKS)
 #define SHINE_MS   700
 #define INTRO_END(count) (READY_END + (count) * ROW_STEP + ROW_MS + 250)
+#define CHANGE_MS  3000 /* a bar blinks this long before its number changes */
+#define CHANGE_BLINK_MS 300
 #define LOW_LEFT   15   /* below this the last block blinks */
 
 static const struct { const char *name; uint32_t color, last; } LOOK[PLAN_COUNT] = {
@@ -32,11 +34,14 @@ static const struct { const char *name; uint32_t color, last; } LOOK[PLAN_COUNT]
 static struct { lv_obj_t *box, *name, *reset, *percent, *block[BLOCKS]; } rows[PLAN_COUNT];
 static lv_obj_t *s_footer, *s_ready;
 
-static plan_view_t s_plans[PLAN_COUNT];
+static plan_view_t s_plans[PLAN_COUNT];  /* on screen */
+static plan_view_t s_next[PLAN_COUNT];   /* waiting while the bar blinks */
+static bool s_changing[PLAN_COUNT], s_shine[PLAN_COUNT];
+static uint32_t s_change_at[PLAN_COUNT], s_shine_at[PLAN_COUNT];
 static int64_t s_now;
 static char s_text[64];
-static uint32_t s_intro_at, s_shine_at;
-static bool s_intro = true, s_shine;
+static uint32_t s_intro_at;
+static bool s_intro = true;
 
 /* Setting the same value again would redraw it for nothing. */
 static void set_text(lv_obj_t *l, const char *text)
@@ -90,15 +95,14 @@ static void refresh_tapped(void)
 void ui_play_intro(void)
 {
     s_intro = true;
-    s_shine = false;
     s_intro_at = lv_tick_get();
+    memset(s_shine, 0, sizeof(s_shine));
 }
 
-void ui_play_shine(void)
+static void shine(int i, int delay_ms)
 {
-    if (s_intro) return;
-    s_shine = true;
-    s_shine_at = lv_tick_get();
+    s_shine[i] = true;
+    s_shine_at[i] = lv_tick_get() + delay_ms;
 }
 
 void ui_init(bool with_settings)
@@ -153,10 +157,10 @@ static void draw(void)
     int t = s_intro ? (int)lv_tick_elaps(s_intro_at) : 1 << 20;
     if (s_intro && t >= INTRO_END(count)) {
         s_intro = false;
-        ui_play_shine();
+        /* runs across all rows, one slightly after another */
+        for (int i = 0, n = 0; i < PLAN_COUNT; i++)
+            if (s_plans[i].state != STATE_OFF) shine(i, 60 * n++);
     }
-    int shine = s_shine ? (int)lv_tick_elaps(s_shine_at) : -1;
-    if (shine > SHINE_MS + PLAN_COUNT * 60) { s_shine = false; shine = -1; }
     bool blink = lv_tick_get() / 450 % 2;
 
     set_text(s_ready, "READY?");
@@ -164,6 +168,14 @@ static void draw(void)
 
     for (int i = 0; i < PLAN_COUNT; i++) {
         const plan_view_t *p = &s_plans[i];
+        if (s_changing[i] && (s_intro || lv_tick_elaps(s_change_at[i]) >= CHANGE_MS)) {
+            s_changing[i] = false;
+            s_plans[i] = s_next[i];
+            if (!s_intro) shine(i, 0);
+        }
+        bool off = s_changing[i] && lv_tick_elaps(s_change_at[i]) / CHANGE_BLINK_MS % 2 == 0;
+        int sweep = s_shine[i] ? (int)(lv_tick_get() - s_shine_at[i]) : -1;
+        if (sweep >= SHINE_MS) s_shine[i] = false;
         int r = t - READY_END - row * ROW_STEP;  /* ms since this row started */
         bool on = p->state != STATE_OFF;
         set_visible(rows[i].box, on && r >= 0);
@@ -191,10 +203,9 @@ static void draw(void)
             uint32_t c = b >= shown ? EMPTY : b == lit - 1 ? LOOK[i].last : LOOK[i].color;
             /* the newest block flashes while the bar powers up */
             if (r < ROW_MS && b == shown - 1 && r % BLOCK_MS < BLOCK_MS / 2) c = SPARK;
-            /* the shine runs left to right, one row slightly after another */
-            int s = shine - row * 60;
-            if (shine >= 0 && s >= 0 && b == s * BLOCKS / SHINE_MS && b < lit) c = SPARK;
+            if (sweep >= 0 && b == sweep * BLOCKS / SHINE_MS && b < lit) c = SPARK;
             if (r >= ROW_MS && p->has_usage && p->usage.left < LOW_LEFT && b == lit - 1 && blink) c = EMPTY;
+            if (off) c = EMPTY;
             set_color(rows[i].block[b], c);
         }
         row++;
@@ -204,7 +215,15 @@ static void draw(void)
 
 void ui_show(const plan_view_t plans[PLAN_COUNT], int64_t now, const char *footer)
 {
-    memcpy(s_plans, plans, sizeof(s_plans));
+    for (int i = 0; i < PLAN_COUNT; i++) {
+        const plan_view_t *old = &s_plans[i], *new = &plans[i];
+        bool changes = !s_intro && old->state != STATE_OFF && new->state != STATE_OFF &&
+                       old->has_usage && new->has_usage && old->usage.left != new->usage.left;
+        if (changes && !s_changing[i]) s_change_at[i] = lv_tick_get();
+        s_changing[i] = changes;
+        if (changes) s_next[i] = *new;
+        else s_plans[i] = *new;
+    }
     s_now = now;
     snprintf(s_text, sizeof(s_text), "%s", footer);
 }

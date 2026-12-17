@@ -15,10 +15,10 @@ typedef enum {
 typedef struct { plan_state_t state; bool has_usage; usage_t usage; } plan_view_t;
 
 void ui_init(bool with_settings);  /* the gear is only useful in standalone mode */
-/* now = 0 while the clock is not set yet. */
+/* A plan whose percentage changes blinks first, then shows the new one.
+ * now = 0 while the clock is not set yet. */
 void ui_show(const plan_view_t plans[PLAN_COUNT], int64_t now, const char *footer);
 void ui_play_intro(void);  /* also plays at start and from the refresh button */
-void ui_play_shine(void);  /* short sweep for "new numbers have arrived" */
 
 /* Settings */
 #define UI_NETWORKS 12

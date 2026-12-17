@@ -215,8 +215,7 @@ void app_main(void)
         lv_port_sem_take();
         ui_show(plans, now_seconds(), footer);
         if (updated != shown) {
-            if (shown) ui_play_shine();
-            else ui_play_intro();  /* first real numbers */
+            if (!shown) ui_play_intro();  /* first real numbers */
             shown = updated;
         }
         lv_port_sem_give();
