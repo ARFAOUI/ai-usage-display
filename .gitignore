@@ -1,0 +1,12 @@
+# These hold your keys
+.env
+firmware/config.h
+
+build/
+firmware/build/
+firmware/sdkconfig*
+!firmware/sdkconfig.defaults
+firmware/third_party/
+firmware/managed_components/
+__pycache__/
+.DS_Store
